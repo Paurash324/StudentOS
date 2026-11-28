@@ -4,8 +4,10 @@ import {
   Timer, 
   Sparkles, 
   CalendarDays,
-  Bell
+  Bell,
+  Film
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { PageTab } from '../types';
 import { StudentOSLogo } from './StudentOSLogo';
 
@@ -57,9 +59,18 @@ export const Header: React.FC<HeaderProps> = ({
           <StudentOSLogo size="sm" className="md:hidden" />
           <span className="text-slate-400 font-medium hidden sm:inline">StudentOS</span>
           <span className="text-slate-300 hidden sm:inline" aria-hidden="true">/</span>
-          <span className="font-display font-bold text-slate-900 tracking-tight text-base sm:text-sm">
-            {getTabTitle(currentTab)}
-          </span>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span
+              key={currentTab}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+              className="font-display font-bold text-slate-900 tracking-tight text-base sm:text-sm inline-block"
+            >
+              {getTabTitle(currentTab)}
+            </motion.span>
+          </AnimatePresence>
         </div>
       </div>
 
@@ -71,10 +82,22 @@ export const Header: React.FC<HeaderProps> = ({
           <span>{todayDateString}</span>
         </div>
 
+        {/* Motion Graphics Video Reel Link */}
+        <a
+          href="/motion-graphics.html"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn-tactile flex items-center gap-1.5 px-3 py-2 text-xs font-semibold font-sans text-sky-700 bg-sky-50/90 border border-sky-200/80 rounded-xl hover:bg-sky-100/90 whitespace-nowrap shadow-2xs cursor-pointer"
+          title="Watch 1-2 min Cinematic Motion Graphics Video"
+        >
+          <Film className="w-3.5 h-3.5 text-sky-600 stroke-[2.2]" />
+          <span className="hidden sm:inline">Motion Reel</span>
+        </a>
+
         {/* Focus Timer CTA Button */}
         <button
           onClick={onOpenFocusTimer}
-          className="flex items-center gap-2 px-3.5 py-2 text-xs font-semibold font-sans text-indigo-700 bg-indigo-50/90 border border-indigo-200/80 rounded-xl hover:bg-indigo-100/90 active:scale-[0.99] transition-all whitespace-nowrap shadow-2xs cursor-pointer"
+          className="btn-tactile flex items-center gap-2 px-3.5 py-2 text-xs font-semibold font-sans text-indigo-700 bg-indigo-50/90 border border-indigo-200/80 rounded-xl hover:bg-indigo-100/90 whitespace-nowrap shadow-2xs cursor-pointer"
         >
           <Timer className="w-4 h-4 text-indigo-600 stroke-[2.2]" />
           <span>Focus Mode</span>

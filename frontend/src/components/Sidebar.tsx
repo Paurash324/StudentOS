@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion } from 'motion/react';
 import {
   LayoutDashboard,
   BookOpen,
@@ -104,22 +105,34 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 key={item.id}
                 onClick={() => handleNavClick(item.id)}
-                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium font-sans transition-all cursor-pointer ${
+                className={`relative w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium font-sans transition-colors duration-150 cursor-pointer group ${
                   isActive
-                    ? 'bg-indigo-50 text-indigo-700 font-semibold shadow-2xs'
+                    ? 'text-indigo-700 font-semibold'
                     : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                 }`}
               >
-                <div className="flex items-center gap-3">
+                {isActive && (
+                  <motion.div
+                    layoutId="sidebarActivePill"
+                    transition={{ type: 'spring', duration: 0.35, bounce: 0.15 }}
+                    className="absolute inset-0 bg-indigo-50 rounded-xl shadow-2xs"
+                    aria-hidden="true"
+                  />
+                )}
+                <div className="relative z-10 flex items-center gap-3">
                   <Icon
-                    className={`w-4.5 h-4.5 transition-colors ${
+                    className={`w-4.5 h-4.5 transition-colors duration-150 ${
                       isActive ? 'text-indigo-600' : 'text-slate-400 group-hover:text-slate-600'
                     }`}
                   />
                   <span>{item.label}</span>
                 </div>
                 {isActive && (
-                  <div className="w-1.5 h-1.5 rounded-full bg-indigo-600" />
+                  <motion.div
+                    layoutId="sidebarActiveDot"
+                    transition={{ type: 'spring', duration: 0.35, bounce: 0.15 }}
+                    className="relative z-10 w-1.5 h-1.5 rounded-full bg-indigo-600"
+                  />
                 )}
               </button>
             );

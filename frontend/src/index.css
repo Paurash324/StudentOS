@@ -8,8 +8,56 @@
   --color-card: #FFFFFF;
 }
 
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --animate-duration: 320ms;
+  --animate-delay: 0.06s;
+}
+
 .font-display {
   font-family: var(--font-display);
+}
+
+/* Purposeful, compositor-only interactive polish */
+.card-interactive {
+  transition: transform 200ms var(--ease-out), box-shadow 200ms var(--ease-out), border-color 200ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card-interactive:hover {
+    transform: translateY(-2px);
+  }
+}
+
+.btn-tactile {
+  transition: transform 140ms var(--ease-out), background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.btn-tactile:active {
+  transform: scale(0.975);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate__animated {
+    animation-name: studentos-reduced-fade !important;
+    animation-duration: 180ms !important;
+  }
+  .card-interactive,
+  .btn-tactile {
+    transition: opacity 150ms ease, background-color 150ms ease !important;
+    transform: none !important;
+  }
+}
+
+@keyframes studentos-reduced-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 body {

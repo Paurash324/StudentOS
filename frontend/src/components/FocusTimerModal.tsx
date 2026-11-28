@@ -11,6 +11,7 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { AnimatePresence, motion } from 'motion/react';
 import { StudentOSLogo } from './StudentOSLogo';
 
 interface FocusTimerModalProps {
@@ -100,15 +101,27 @@ export const FocusTimerModal: React.FC<FocusTimerModalProps> = ({
     setTimeLeft(duration);
   };
 
-  if (!isOpen) return null;
-
   const minutes = Math.floor(timeLeft / 60);
   const seconds = timeLeft % 60;
   const progressPercent = ((duration - timeLeft) / duration) * 100;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-      <div className="bg-white border border-[#E5E9F2] rounded-2xl w-full max-w-md p-6 shadow-xl relative overflow-hidden font-sans">
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs"
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 8 }}
+            transition={{ type: 'spring', duration: 0.36, bounce: 0.14 }}
+            className="bg-white border border-[#E5E9F2] rounded-2xl w-full max-w-md p-6 shadow-xl relative overflow-hidden font-sans"
+          >
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-slate-100 font-sans">
           <div className="flex items-center gap-3">
@@ -120,7 +133,7 @@ export const FocusTimerModal: React.FC<FocusTimerModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+            className="btn-tactile p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -128,36 +141,32 @@ export const FocusTimerModal: React.FC<FocusTimerModalProps> = ({
 
         {/* Mode Selector Tabs */}
         <div className="flex items-center gap-1.5 p-1 bg-slate-100/90 rounded-xl my-5 font-sans">
-          <button
-            onClick={() => selectMode('focus', 45)}
-            className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
-              mode === 'focus'
-                ? 'bg-white text-indigo-700 shadow-2xs font-bold'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Deep Focus (45m)
-          </button>
-          <button
-            onClick={() => selectMode('shortBreak', 10)}
-            className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
-              mode === 'shortBreak'
-                ? 'bg-white text-indigo-700 shadow-2xs font-bold'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Short Break (10m)
-          </button>
-          <button
-            onClick={() => selectMode('longBreak', 20)}
-            className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
-              mode === 'longBreak'
-                ? 'bg-white text-indigo-700 shadow-2xs font-bold'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Long Break (20m)
-          </button>
+          {([
+            { id: 'focus', label: 'Deep Focus (45m)', mins: 45 },
+            { id: 'shortBreak', label: 'Short Break (10m)', mins: 10 },
+            { id: 'longBreak', label: 'Long Break (20m)', mins: 20 },
+          ] as const).map((tab) => {
+            const active = mode === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => selectMode(tab.id, tab.mins)}
+                className={`relative flex-1 py-1.5 text-xs font-semibold rounded-lg transition-colors duration-150 cursor-pointer ${
+                  active ? 'text-indigo-700 font-bold' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {active && (
+                  <motion.div
+                    layoutId="focusModeTabIndicator"
+                    transition={{ type: 'spring', duration: 0.32, bounce: 0.15 }}
+                    className="absolute inset-0 bg-white rounded-lg shadow-2xs"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative z-10">{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Active Task Name */}
@@ -238,7 +247,9 @@ export const FocusTimerModal: React.FC<FocusTimerModalProps> = ({
           </div>
           <span>Total Deep Work: <strong className="text-slate-800 tabular-nums">{formatStudyMinutes(minutesToday + extraMinutes)}</strong></span>
         </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 };

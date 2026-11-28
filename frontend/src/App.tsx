@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { PageTab, Subject, Deadline, TimetableBlock, ChatMessage, StudentProfile, SubjectPriority, ExamSchedule, StudyAvailability, StudyLogEntry } from './types';
 import { initialProfile } from './data/mockData';
 import { Sidebar } from './components/Sidebar';
@@ -359,6 +360,7 @@ export default function App() {
   };
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="min-h-screen bg-[#F7F8FC] flex text-slate-900 font-sans antialiased">
       {/* 1. Sidebar */}
       <Sidebar
@@ -382,6 +384,14 @@ export default function App() {
 
         {/* Viewport Content */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={currentTab}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
+            >
           {currentTab === 'dashboard' && (
             <DashboardView
               subjects={subjects}
@@ -468,6 +478,8 @@ export default function App() {
               onImportRecovery={handleImportRecovery}
             />
           )}
+            </motion.div>
+          </AnimatePresence>
         </main>
       </div>
 
@@ -480,5 +492,6 @@ export default function App() {
         minutesToday={todayStudyMinutes}
       />
     </div>
+    </MotionConfig>
   );
 }
