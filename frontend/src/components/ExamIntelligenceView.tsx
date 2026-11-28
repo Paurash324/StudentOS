@@ -129,7 +129,7 @@ export const ExamIntelligenceView: React.FC<ExamIntelligenceViewProps> = ({
         </div>
         <button
           onClick={() => onNavigateTab('planner')}
-          className="flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 active:scale-[0.99] transition-all shadow-sm shadow-indigo-600/30 whitespace-nowrap self-start"
+          className="flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 active:scale-[0.99] transition-all shadow-sm whitespace-nowrap self-start"
         >
           <Sparkles className="w-4 h-4" />
           <span>Generate Exam Timetable</span>

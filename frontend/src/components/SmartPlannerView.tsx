@@ -479,7 +479,7 @@ export const SmartPlannerView: React.FC<SmartPlannerViewProps> = ({
         <button
           onClick={handleGenerateSchedule}
           disabled={isGenerating}
-          className="font-sans flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 active:scale-[0.99] transition-all shadow-sm shadow-indigo-600/30 whitespace-nowrap self-start sm:self-auto disabled:opacity-70 cursor-pointer"
+          className="font-sans flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 active:scale-[0.99] transition-all shadow-sm whitespace-nowrap self-start sm:self-auto disabled:opacity-70 cursor-pointer"
         >
           <Sparkles className="w-4 h-4" />
           <span>{isGenerating ? "Optimizing Schedule..." : examAware ? "Generate Exam Schedule" : "Generate My Schedule"}</span>
@@ -615,7 +615,7 @@ export const SmartPlannerView: React.FC<SmartPlannerViewProps> = ({
             <div className="flex items-center justify-between mb-3 pb-2 border-b border-rose-100">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block" />
-                <span className="font-display text-xs font-bold text-slate-800 uppercase tracking-wider">
+                <span className="font-display text-xs font-bold text-slate-800 ">
                   High Priority ({highPrioritySubjects.length})
                 </span>
               </div>
@@ -647,7 +647,7 @@ export const SmartPlannerView: React.FC<SmartPlannerViewProps> = ({
             <div className="flex items-center justify-between mb-3 pb-2 border-b border-amber-100">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block" />
-                <span className="font-display text-xs font-bold text-slate-800 uppercase tracking-wider">
+                <span className="font-display text-xs font-bold text-slate-800 ">
                   Medium Priority ({mediumPrioritySubjects.length})
                 </span>
               </div>
@@ -679,7 +679,7 @@ export const SmartPlannerView: React.FC<SmartPlannerViewProps> = ({
             <div className="flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-slate-400 inline-block" />
-                <span className="font-display text-xs font-bold text-slate-800 uppercase tracking-wider">
+                <span className="font-display text-xs font-bold text-slate-800 ">
                   Low Priority ({lowPrioritySubjects.length})
                 </span>
               </div>

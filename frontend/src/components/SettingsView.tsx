@@ -109,7 +109,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 className="w-18 h-18 rounded-2xl object-cover border border-slate-200 shadow-xs"
               />
             ) : (
-              <div className="w-18 h-18 rounded-2xl bg-gradient-to-tr from-indigo-500 to-indigo-600 text-white flex items-center justify-center font-display font-extrabold text-2xl shadow-xs border border-indigo-200">
+              <div className="w-18 h-18 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-display font-extrabold text-2xl shadow-xs border border-indigo-200">
                 {profile.name ? profile.name.charAt(0).toUpperCase() : 'S'}
               </div>
             )}
@@ -124,7 +124,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 font-sans">
             <div>
-              <label className="text-xs font-semibold text-slate-700 uppercase tracking-wider block mb-1">
+              <label className="text-xs font-semibold text-slate-700 block mb-1">
                 Full Name
               </label>
               <input
@@ -135,7 +135,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700 uppercase tracking-wider block mb-1">
+              <label className="text-xs font-semibold text-slate-700 block mb-1">
                 University Email
               </label>
               <input
@@ -149,7 +149,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 font-sans">
             <div>
-              <label className="text-xs font-semibold text-slate-700 uppercase tracking-wider block mb-1">
+              <label className="text-xs font-semibold text-slate-700 block mb-1">
                 University / College
               </label>
               <input
@@ -160,7 +160,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700 uppercase tracking-wider block mb-1">
+              <label className="text-xs font-semibold text-slate-700 block mb-1">
                 Academic Degree & Major
               </label>
               <input
@@ -174,7 +174,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           <div className="grid grid-cols-2 gap-4 font-sans">
             <div>
-              <label className="text-xs font-semibold text-slate-700 uppercase tracking-wider block mb-1">
+              <label className="text-xs font-semibold text-slate-700 block mb-1">
                 Current GPA
               </label>
               <input
@@ -185,7 +185,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700 uppercase tracking-wider block mb-1">
+              <label className="text-xs font-semibold text-slate-700 block mb-1">
                 Target GPA Goal
               </label>
               <input
@@ -215,7 +215,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="text-xs font-sans font-semibold text-slate-700 uppercase tracking-wider block mb-1">
+              <label className="text-xs font-sans font-semibold text-slate-700 block mb-1">
                 Daily Study Target
               </label>
               <div className="relative">
@@ -235,7 +235,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
 
             <div>
-              <label className="text-xs font-sans font-semibold text-slate-700 uppercase tracking-wider block mb-1">
+              <label className="text-xs font-sans font-semibold text-slate-700 block mb-1">
                 Focus Session Length
               </label>
               <div className="relative">
@@ -254,7 +254,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
 
             <div>
-              <label className="text-xs font-sans font-semibold text-slate-700 uppercase tracking-wider block mb-1">
+              <label className="text-xs font-sans font-semibold text-slate-700 block mb-1">
                 Short Break Interval
               </label>
               <div className="relative">

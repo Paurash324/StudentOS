@@ -198,7 +198,7 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
 
         <button
           onClick={() => setIsAddModalOpen(true)}
-          className="font-sans flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 active:scale-[0.99] transition-all shadow-sm shadow-indigo-600/30 whitespace-nowrap self-start sm:self-auto cursor-pointer"
+          className="font-sans flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-indigo-600 rounded-xl hover:bg-indigo-700 active:scale-[0.99] transition-all shadow-sm whitespace-nowrap self-start sm:self-auto cursor-pointer"
         >
           <Plus className="w-4 h-4 stroke-[2.2]" />
           <span>Add Subject</span>
@@ -410,7 +410,7 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
             {/* Topics List */}
             <div className="flex-1 overflow-y-auto py-4 space-y-2 pr-1 font-sans">
               <div className="flex items-center justify-between gap-2 mb-2 font-sans">
-                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                <span className="text-xs font-semibold text-slate-500 ">
                   Course Syllabus Breakdown
                 </span>
                 <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md border ${

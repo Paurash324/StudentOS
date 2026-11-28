@@ -161,7 +161,7 @@ function RenderMarkdown({ text }: { text: string }) {
     }
     if (line.startsWith("#### ")) {
       nodes.push(
-        <h5 key={`h5-${i}`} className="font-display font-semibold text-xs uppercase tracking-wider text-indigo-700 mt-2 mb-1">
+        <h5 key={`h5-${i}`} className="font-display font-semibold text-xs text-indigo-700 mt-2 mb-1">
           {formatInline(line.slice(5))}
         </h5>
       );
@@ -343,7 +343,7 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
 
         {/* Subject Context Selector & Clear Button */}
         <div className="flex items-center gap-2 self-start sm:self-auto font-sans">
-          <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider hidden md:inline">
+          <label className="text-xs font-semibold text-slate-500 hidden md:inline">
             Syllabus Context:
           </label>
           <div className="relative">
@@ -396,7 +396,7 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
       {/* Answer Style Selector Strip */}
       <div className="bg-white border border-[#E5E9F2] rounded-2xl p-3.5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 font-sans">
         <div className="flex items-center gap-2 text-xs font-semibold text-slate-600">
-          <span className="uppercase tracking-wider text-[11px] text-slate-400 font-bold">Answer Style:</span>
+          <span className=" text-[11px] text-slate-400 font-bold">Answer Style:</span>
         </div>
         <div className="grid grid-cols-3 gap-2 w-full sm:w-auto">
           <button
@@ -404,7 +404,7 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
             onClick={() => setAnswerStyle('quick')}
             className={`flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
               answerStyle === 'quick'
-                ? 'bg-indigo-600 text-white shadow-xs shadow-indigo-600/20'
+                ? 'bg-indigo-600 text-white shadow-xs'
                 : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200/80'
             }`}
             title="Short, direct explanations in 1–3 paragraphs"
@@ -418,7 +418,7 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
             onClick={() => setAnswerStyle('exam_ready')}
             className={`flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
               answerStyle === 'exam_ready'
-                ? 'bg-indigo-600 text-white shadow-xs shadow-indigo-600/20'
+                ? 'bg-indigo-600 text-white shadow-xs'
                 : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200/80'
             }`}
             title="Structured college-level answers with definitions, points, examples, and takeaways"
@@ -432,7 +432,7 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
             onClick={() => setAnswerStyle('detailed')}
             className={`flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
               answerStyle === 'detailed'
-                ? 'bg-indigo-600 text-white shadow-xs shadow-indigo-600/20'
+                ? 'bg-indigo-600 text-white shadow-xs'
                 : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200/80'
             }`}
             title="Step-by-step teaching with examples, applications, comparisons and revision summaries"
@@ -451,7 +451,7 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
         </div>
         {promptGroups.grounded.length > 0 && (
           <div className="mb-2.5">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 mb-1.5">
+            <p className="text-[10px] font-bold text-emerald-700 mb-1.5">
               From your verified syllabus
             </p>
             <div className="flex flex-wrap gap-2">
@@ -468,7 +468,7 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
           </div>
         )}
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+          <p className="text-[10px] font-bold text-slate-400 mb-1.5">
             {promptGroups.grounded.length > 0
               ? 'General subject learning (not syllabus-grounded)'
               : 'General subject learning'}
@@ -651,7 +651,7 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
             <button
               type="submit"
               disabled={!inputQuery.trim() || isLoading}
-              className="px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] disabled:opacity-50 text-white font-sans font-semibold text-xs sm:text-sm flex items-center gap-2 transition-all shadow-xs shadow-indigo-600/30 shrink-0 cursor-pointer"
+              className="px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] disabled:opacity-50 text-white font-sans font-semibold text-xs sm:text-sm flex items-center gap-2 transition-all shadow-xs shrink-0 cursor-pointer"
             >
               <span>Send</span>
               <Send className="w-4 h-4" />

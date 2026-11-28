@@ -218,7 +218,7 @@ export const QuizGeneratorView: React.FC<QuizGeneratorViewProps> = ({
           <div className="space-y-5">
             {/* Subject Selection */}
             <div>
-              <label className="text-xs font-semibold text-slate-700 uppercase tracking-wider block mb-1.5">
+              <label className="text-xs font-semibold text-slate-700 block mb-1.5">
                 Target Subject
               </label>
               <select
@@ -239,7 +239,7 @@ export const QuizGeneratorView: React.FC<QuizGeneratorViewProps> = ({
               <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <span className="text-[11px] font-semibold text-emerald-800 uppercase tracking-wider block">
+                    <span className="text-[11px] font-semibold text-emerald-800 block">
                       Syllabus-based quiz
                     </span>
                     <p className="text-[11px] text-emerald-900/80 mt-0.5">
@@ -306,7 +306,7 @@ export const QuizGeneratorView: React.FC<QuizGeneratorViewProps> = ({
                   </span>
                 </div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-semibold text-slate-700 uppercase tracking-wider block">
+                  <label className="text-xs font-semibold text-slate-700 block">
                     Specific Topic / Focus Area
                   </label>
                   {currentSubjectObj && (
@@ -345,7 +345,7 @@ export const QuizGeneratorView: React.FC<QuizGeneratorViewProps> = ({
             {/* Number of Questions & Difficulty */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="text-xs font-semibold text-slate-700 uppercase tracking-wider block mb-1.5">
+                <label className="text-xs font-semibold text-slate-700 block mb-1.5">
                   Question Count
                 </label>
                 <div className="grid grid-cols-3 gap-2">
@@ -367,7 +367,7 @@ export const QuizGeneratorView: React.FC<QuizGeneratorViewProps> = ({
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-slate-700 uppercase tracking-wider block mb-1.5">
+                <label className="text-xs font-semibold text-slate-700 block mb-1.5">
                   Difficulty Level
                 </label>
                 <div className="grid grid-cols-3 gap-2">
@@ -394,7 +394,7 @@ export const QuizGeneratorView: React.FC<QuizGeneratorViewProps> = ({
               <button
                 onClick={handleGenerateQuiz}
                 disabled={isGenerating || (!verifiedSyllabus && !topicInput.trim())}
-                className="w-full flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl font-bold text-sm text-white bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] disabled:opacity-60 transition-all shadow-sm shadow-indigo-600/30 cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl font-bold text-sm text-white bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] disabled:opacity-60 transition-all shadow-sm cursor-pointer"
               >
                 <Sparkles className={`w-4 h-4 ${isGenerating ? 'animate-spin' : ''}`} />
                 <span>{isGenerating ? "Synthesizing Diagnostic Quiz via Groq..." : "Generate Quiz with AI"}</span>
@@ -434,7 +434,7 @@ export const QuizGeneratorView: React.FC<QuizGeneratorViewProps> = ({
 
           {/* Question Prompt */}
           <div className="py-2">
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-2">
+            <span className="text-xs font-semibold text-slate-400 block mb-2">
               Topic: {activeQuizQuestions[currentQuestionIndex].topic}
             </span>
             <p className="font-display text-base sm:text-lg font-bold text-slate-900 leading-snug">
@@ -497,7 +497,7 @@ export const QuizGeneratorView: React.FC<QuizGeneratorViewProps> = ({
               <button
                 onClick={handleSubmitQuiz}
                 disabled={Object.keys(selectedAnswers).length === 0}
-                className="flex items-center gap-1.5 px-6 py-2.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] rounded-xl transition-all shadow-sm shadow-emerald-600/30 disabled:opacity-50 cursor-pointer"
+                className="flex items-center gap-1.5 px-6 py-2.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] rounded-xl transition-all shadow-sm disabled:opacity-50 cursor-pointer"
               >
                 <span>Finish & Review Results</span>
                 <CheckCircle2 className="w-4 h-4" />
@@ -517,7 +517,7 @@ export const QuizGeneratorView: React.FC<QuizGeneratorViewProps> = ({
             </div>
 
             <div>
-              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">
+              <span className="text-xs font-semibold text-slate-400 block">
                 Diagnostic Assessment Complete
               </span>
               <h2 className="font-display text-4xl sm:text-5xl font-extrabold text-slate-900 tracking-tight tabular-nums mt-1">
