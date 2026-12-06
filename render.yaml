@@ -22,6 +22,8 @@ services:
     healthCheckPath: /api/health
     autoDeployTrigger: commit
     envVars:
+      - key: STUDENTOS_ENV
+        value: production
       - key: GROQ_API_KEY
         sync: false
       - key: GROQ_MODEL
