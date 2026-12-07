@@ -2,14 +2,19 @@ import os
 import io
 import re
 import json
+import time
+import ipaddress
+import threading
 import logging
+from collections import deque
 from datetime import date as _date
-from typing import List, Optional
+from typing import List, Literal, Optional
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, status, UploadFile, File, Form
+from fastapi import FastAPI, HTTPException, Request, status, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field, ValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field, ValidationError, model_validator
 from dotenv import load_dotenv
 
 # Set up logging
@@ -23,25 +28,26 @@ if env_path.exists():
 else:
     load_dotenv()
 
-# Determine if running in production (Render, etc.)
-# Production is detected when PORT env var is set (Render standard) or
-# when explicitly set via STUDENTOS_ENV=production
-_is_production = os.getenv("STUDENTOS_ENV", "").lower() == "production" or "PORT" in os.environ
+# Production is detected ONLY when STUDENTOS_ENV=production.
+_is_production = os.getenv("STUDENTOS_ENV", "").strip().lower() == "production"
 
 # Get PORT from environment (Render uses $PORT, default to 8000 for local dev)
 PORT = int(os.getenv("PORT", "8000"))
 
 # CORS Configuration
-# In production, restrict to specific frontend origins.
+# In production, ALLOWED_ORIGINS must be explicitly configured (fail closed).
 # In development, allow localhost origins.
 _allowed_origins_str = os.getenv("ALLOWED_ORIGINS", "")
-if _is_production and _allowed_origins_str:
-    # Production: use configured origins
-    ALLOWED_ORIGINS = [origin.strip() for origin in _allowed_origins_str.split(",") if origin.strip()]
+_parsed_origins = [origin.strip() for origin in _allowed_origins_str.split(",") if origin.strip()]
+if _is_production:
+    if not _parsed_origins:
+        raise RuntimeError(
+            "ALLOWED_ORIGINS must be set when STUDENTOS_ENV=production."
+        )
+    ALLOWED_ORIGINS = _parsed_origins
     logger.info(f"Production CORS enabled for: {ALLOWED_ORIGINS}")
 else:
-    # Development: allow localhost and common dev ports
-    ALLOWED_ORIGINS = [
+    ALLOWED_ORIGINS = _parsed_origins or [
         "http://localhost:5173",
         "http://localhost:3000",
         "http://127.0.0.1:5173",
@@ -55,13 +61,204 @@ app = FastAPI(
     version="1.0.0"
 )
 
-# Configure CORS middleware
+# =============================================================================
+# BODY SIZE & RATE LIMITING MIDDLEWARE (added before CORSMiddleware so CORS
+# remains the outermost middleware and attaches headers to 413/429 responses)
+# =============================================================================
+
+MAX_MULTIPART_BODY_BYTES = 9 * 1024 * 1024  # 9 MB (PDFs capped at 8 MB)
+MAX_JSON_BODY_BYTES = 1 * 1024 * 1024       # 1 MB for non-multipart requests
+MAX_TRACKED_KEYS = 10000
+RATE_LIMIT_PRUNE_INTERVAL = 30.0
+RATE_LIMIT_EXEMPT_PATHS = {"/", "/api", "/api/health"}
+
+
+def _env_int(name: str, default: int, minimum: int = 1) -> int:
+    try:
+        val = int(os.getenv(name, str(default)).strip())
+        return val if val >= minimum else default
+    except (ValueError, AttributeError):
+        return default
+
+
+def _get_rate_limit_config() -> dict:
+    return {
+        "chat_per_min": _env_int("RATE_LIMIT_CHAT_PER_MIN", 20),
+        "quiz_per_min": _env_int("RATE_LIMIT_QUIZ_PER_MIN", 10),
+        "doc_per_min": _env_int("RATE_LIMIT_DOC_PER_MIN", 6),
+        "ip_global_per_min": _env_int("RATE_LIMIT_IP_GLOBAL_PER_MIN", 60),
+        "global_per_hour": _env_int("RATE_LIMIT_GLOBAL_PER_HOUR", 300),
+    }
+
+
+def _extract_client_ip(request: Request) -> str:
+    fallback = request.client.host if (request.client and request.client.host) else "unknown"
+    hops = _env_int("TRUSTED_PROXY_HOPS", 1, minimum=0)
+    if hops > 0:
+        xff = request.headers.get("x-forwarded-for", "")
+        if xff:
+            parts = [p.strip() for p in xff.split(",") if p.strip()]
+            if len(parts) >= hops:
+                candidate = parts[-hops]
+                try:
+                    return str(ipaddress.ip_address(candidate))
+                except ValueError:
+                    return fallback
+    return fallback
+
+
+class SlidingWindowRateLimiter:
+    """Dependency-free, thread-safe in-memory sliding window rate limiter."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._buckets: dict[str, deque[float]] = {}
+        self._global_ai: deque[float] = deque()
+        self._last_prune: float = 0.0
+
+    def reset(self) -> None:
+        with self._lock:
+            self._buckets.clear()
+            self._global_ai.clear()
+            self._last_prune = 0.0
+
+    def _prune_deque(self, dq: deque[float], cutoff: float) -> None:
+        while dq and dq[0] <= cutoff:
+            dq.popleft()
+
+    def _prune_ip_buckets(self, now: float) -> None:
+        if now - self._last_prune < RATE_LIMIT_PRUNE_INTERVAL:
+            return
+        self._last_prune = now
+        cutoff = now - 60.0
+        empty_keys = []
+        for key, dq in self._buckets.items():
+            self._prune_deque(dq, cutoff)
+            if not dq:
+                empty_keys.append(key)
+        for key in empty_keys:
+            del self._buckets[key]
+        # Bound memory by evicting buckets with the oldest last request time
+        if len(self._buckets) > MAX_TRACKED_KEYS:
+            excess = len(self._buckets) - MAX_TRACKED_KEYS
+            oldest_keys = sorted(
+                self._buckets.keys(),
+                key=lambda k: self._buckets[k][-1] if self._buckets[k] else float("-inf"),
+            )[:excess]
+            for key in oldest_keys:
+                del self._buckets[key]
+
+    def check(self, ip: str, path: str) -> tuple[bool, int]:
+        cfg = _get_rate_limit_config()
+        now = time.monotonic()
+
+        endpoint_limits = {
+            "/api/chat": cfg["chat_per_min"],
+            "/api/generate-quiz": cfg["quiz_per_min"],
+            "/api/parse-syllabus": cfg["doc_per_min"],
+            "/api/analyze-pyq": cfg["doc_per_min"],
+            "/api/parse-date-sheet": cfg["doc_per_min"],
+        }
+        is_ai_endpoint = path in endpoint_limits
+
+        with self._lock:
+            self._prune_ip_buckets(now)
+            cutoff_min = now - 60.0
+            cutoff_hour = now - 3600.0
+
+            # 1. Global cap across all clients on AI endpoints
+            if is_ai_endpoint:
+                self._prune_deque(self._global_ai, cutoff_hour)
+                if len(self._global_ai) >= cfg["global_per_hour"]:
+                    retry_after = max(1, int(3600.0 - (now - self._global_ai[0])) + 1)
+                    return False, retry_after
+
+            # 2. Global per-IP cap (60/min)
+            ip_global_key = f"global:{ip}"
+            ip_global_dq = self._buckets.setdefault(ip_global_key, deque())
+            self._prune_deque(ip_global_dq, cutoff_min)
+            if len(ip_global_dq) >= cfg["ip_global_per_min"]:
+                retry_after = max(1, int(60.0 - (now - ip_global_dq[0])) + 1)
+                return False, retry_after
+
+            # 3. Per-endpoint per-IP cap
+            if is_ai_endpoint:
+                ep_key = f"{path}:{ip}"
+                ep_dq = self._buckets.setdefault(ep_key, deque())
+                self._prune_deque(ep_dq, cutoff_min)
+                if len(ep_dq) >= endpoint_limits[path]:
+                    retry_after = max(1, int(60.0 - (now - ep_dq[0])) + 1)
+                    return False, retry_after
+                ep_dq.append(now)
+                self._global_ai.append(now)
+
+            ip_global_dq.append(now)
+            return True, 0
+
+
+rate_limiter = SlidingWindowRateLimiter()
+
+
+@app.middleware("http")
+async def body_size_limit_middleware(request: Request, call_next):
+    if request.method in ("POST", "PUT", "PATCH"):
+        content_type = (request.headers.get("content-type") or "").lower()
+        is_multipart = "multipart/form-data" in content_type
+        limit = MAX_MULTIPART_BODY_BYTES if is_multipart else MAX_JSON_BODY_BYTES
+
+        content_length_raw = request.headers.get("content-length")
+        if content_length_raw is not None:
+            try:
+                if int(content_length_raw) > limit:
+                    return JSONResponse(
+                        status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                        content={"detail": "Request payload is too large."},
+                    )
+            except ValueError:
+                return JSONResponse(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    content={"detail": "Invalid Content-Length header."},
+                )
+
+        # Enforce size limit while streaming the body
+        chunks: List[bytes] = []
+        total_bytes = 0
+        async for chunk in request.stream():
+            total_bytes += len(chunk)
+            if total_bytes > limit:
+                return JSONResponse(
+                    status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                    content={"detail": "Request payload is too large."},
+                )
+            chunks.append(chunk)
+        request._body = b"".join(chunks)
+
+    return await call_next(request)
+
+
+@app.middleware("http")
+async def rate_limit_middleware(request: Request, call_next):
+    if request.method == "OPTIONS" or request.url.path in RATE_LIMIT_EXEMPT_PATHS:
+        return await call_next(request)
+
+    client_ip = _extract_client_ip(request)
+    allowed, retry_after = rate_limiter.check(client_ip, request.url.path)
+    if not allowed:
+        return JSONResponse(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            content={"detail": "Too many requests. Please wait a moment and try again."},
+            headers={"Retry-After": str(retry_after)},
+        )
+    return await call_next(request)
+
+
+# Configure CORS middleware LAST so it is outermost and wraps 413/429 responses
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type"], expose_headers=["Retry-After"],
 )
 
 def get_groq_config():
@@ -75,6 +272,27 @@ def get_groq_config():
     if not model:
         model = "llama-3.3-70b-versatile"
     return api_key, model
+
+
+def get_groq_client():
+    """Validate Groq configuration and return (client, model)."""
+    api_key, model = get_groq_config()
+    if not api_key:
+        logger.error("GROQ_API_KEY is missing or empty")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="AI service is not configured.",
+        )
+    try:
+        from groq import Groq
+        client = Groq(api_key=api_key, timeout=30.0, max_retries=2)
+        return client, model
+    except Exception:
+        logger.exception("Failed to initialize Groq client")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Something went wrong.",
+        )
 
 def call_groq_chat(client, messages, preferred_model, response_format=None, temperature=0.6, max_tokens=2048):
     """Executes Groq chat completion with automatic fallback if the requested model is not enabled for the account."""
@@ -128,8 +346,8 @@ def call_groq_chat(client, messages, preferred_model, response_format=None, temp
 
 # Request & Response Models
 class ChatMessage(BaseModel):
-    role: str = Field(..., description="Role: system, user, or assistant")
-    content: str = Field(..., description="Content of the message")
+    role: Literal["user", "assistant"] = Field(..., description="Role: user or assistant")
+    content: str = Field(..., min_length=1, description="Content of the message")
 
 # ---- Verified syllabus context (sent from the browser, never persisted server-side) ----
 class SyllabusContextTopic(BaseModel):
@@ -151,26 +369,33 @@ class SyllabusContext(BaseModel):
 
 class SubjectContextUnit(BaseModel):
     unit_number: Optional[int] = None
-    unit_title: str = ""
-    topics: List[str] = Field(default_factory=list)
+    unit_title: str = Field(default="", max_length=300)
+    topics: List[str] = Field(default_factory=list, max_length=12)
 
 class SubjectContextItem(BaseModel):
-    name: str = ""
-    code: str = ""
+    name: str = Field(default="", max_length=300)
+    code: str = Field(default="", max_length=300)
     credits: Optional[float] = None
     syllabus_status: str = "not_provided"
-    units: List[SubjectContextUnit] = Field(default_factory=list)
+    units: List[SubjectContextUnit] = Field(default_factory=list, max_length=10)
 
 class ChatRequest(BaseModel):
-    messages: List[ChatMessage]
-    subject: Optional[str] = None
+    messages: List[ChatMessage] = Field(..., min_length=1, max_length=100)
+    subject: Optional[str] = Field(default=None, max_length=200)
     answer_style: Optional[str] = Field(default="exam_ready", description="Answer style: quick, exam_ready, or detailed")
-    system_prompt: Optional[str] = None
     syllabus: Optional[SyllabusContext] = Field(default=None, description="Student-verified syllabus structure for the selected subject")
     subjects: List[SubjectContextItem] = Field(
         default_factory=list,
+        max_length=20,
         description="Current subjects from the student's My Subjects page (authoritative subject list)",
     )
+
+    @model_validator(mode="after")
+    def validate_final_user_message(self):
+        last_msg = self.messages[-1]
+        if last_msg.role == "user" and len(last_msg.content) > 8000:
+            raise ValueError("Final user message must not exceed 8000 characters.")
+        return self
 
 class ChatResponse(BaseModel):
     reply: str
@@ -185,11 +410,11 @@ class QuizQuestion(BaseModel):
     explanation: str
 
 class QuizRequest(BaseModel):
-    subject: str = Field(..., min_length=1)
-    topic: Optional[str] = "Key concepts and high-yield exam topics"
-    difficulty: Optional[str] = "Intermediate"
+    subject: str = Field(..., min_length=1, max_length=200)
+    topic: Optional[str] = Field(default="Key concepts and high-yield exam topics", max_length=200)
+    difficulty: Optional[str] = Field(default="Intermediate", max_length=200)
     num_questions: Optional[int] = Field(default=5, ge=1, le=10)
-    syllabus_context: Optional[str] = Field(default=None, description="Verified syllabus excerpt the quiz must be drawn from")
+    syllabus_context: Optional[str] = Field(default=None, max_length=6000, description="Verified syllabus excerpt the quiz must be drawn from")
     syllabus_grounded: bool = Field(default=False, description="True when the quiz must stay inside the provided syllabus excerpt")
 
 class QuizResponse(BaseModel):
@@ -508,19 +733,7 @@ def health_check():
 
 @app.post("/api/chat", response_model=ChatResponse)
 def academic_chat(req: ChatRequest):
-    api_key, model = get_groq_config()
-    if not api_key:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="GROQ_API_KEY is not configured. Please set the GROQ_API_KEY environment variable in your deployment platform."
-        )
-
-    try:
-        from groq import Groq
-        client = Groq(api_key=api_key)
-    except Exception as e:
-        logger.exception("Failed to initialize Groq client")
-        raise HTTPException(status_code=500, detail=f"Groq initialization error: {str(e)}")
+    client, model = get_groq_client()
 
     # Normalize and configure requested answer style
     style = (req.answer_style or "exam_ready").strip().lower()
@@ -624,12 +837,13 @@ def academic_chat(req: ChatRequest):
             "Label syllabus-dependent specifics as general guidance, not as the student's official curriculum."
         )
 
-    if req.system_prompt:
-        base_system += f"\n\nADDITIONAL INSTRUCTION: {req.system_prompt}"
+    trimmed_history = list(req.messages[-20:])
+    while trimmed_history and trimmed_history[0].role == "assistant":
+        trimmed_history.pop(0)
 
     groq_messages = [{"role": "system", "content": base_system}]
-    for msg in req.messages:
-        groq_messages.append({"role": msg.role, "content": msg.content})
+    for msg in trimmed_history:
+        groq_messages.append({"role": msg.role, "content": msg.content[:12000]})
 
     try:
         chat_completion, used_model = call_groq_chat(
@@ -641,25 +855,16 @@ def academic_chat(req: ChatRequest):
         )
         reply = chat_completion.choices[0].message.content or "No response generated."
         return ChatResponse(reply=reply, model=used_model, answer_style=style)
-    except Exception as e:
+    except Exception:
         logger.exception("Groq Chat completion failed")
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"Groq API error: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="The AI service is temporarily unavailable. Please try again.",
+        )
 
 @app.post("/api/generate-quiz", response_model=QuizResponse)
 def generate_quiz(req: QuizRequest):
-    api_key, model = get_groq_config()
-    if not api_key:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="GROQ_API_KEY is not configured. Please set the GROQ_API_KEY environment variable in your deployment platform."
-        )
-
-    try:
-        from groq import Groq
-        client = Groq(api_key=api_key)
-    except Exception as e:
-        logger.exception("Failed to initialize Groq client")
-        raise HTTPException(status_code=500, detail=f"Groq initialization error: {str(e)}")
+    client, model = get_groq_client()
 
     syllabus_block = ""
     if req.syllabus_grounded and (req.syllabus_context or "").strip():
@@ -768,17 +973,17 @@ def generate_quiz(req: QuizRequest):
             questions=validated_questions
         )
 
-    except json.JSONDecodeError as jde:
-        logger.error(f"JSON decode failed: {jde}")
+    except json.JSONDecodeError:
+        logger.error("Quiz generation returned invalid JSON")
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Invalid JSON returned from AI provider: {str(jde)}"
+            detail="The AI service is temporarily unavailable. Please try again.",
         )
-    except Exception as e:
+    except Exception:
         logger.exception("Quiz generation error")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to generate quiz: {str(e)}"
+            detail="Something went wrong.",
         )
 
 # =============================================================================
@@ -938,19 +1143,7 @@ async def parse_syllabus(
             "The document was long, so only the first part was processed. Add any missing units during review."
         )
 
-    api_key, model = get_groq_config()
-    if not api_key:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="GROQ_API_KEY is not configured. Please set the GROQ_API_KEY environment variable.",
-        )
-
-    try:
-        from groq import Groq
-        client = Groq(api_key=api_key)
-    except Exception as e:
-        logger.exception("Failed to initialize Groq client for syllabus parsing")
-        raise HTTPException(status_code=500, detail=f"Groq initialization error: {str(e)}")
+    client, model = get_groq_client()
 
     try:
         completion, _used_model = call_groq_chat(
@@ -1313,9 +1506,9 @@ def build_pyq_prompt(text: str, syllabus_text: str, subject_name: str, course_co
 @app.post("/api/analyze-pyq", response_model=PyqAnalysisResponse)
 async def analyze_pyq(
     file: UploadFile = File(...),
-    subject_name: str = Form(default=""),
-    course_code: str = Form(default=""),
-    syllabus: Optional[str] = Form(default=None),
+    subject_name: str = Form(default="", max_length=200),
+    course_code: str = Form(default="", max_length=200),
+    syllabus: Optional[str] = Form(default=None, max_length=200000),
 ):
     """Extract and classify previous-year questions from one PDF, entirely in memory."""
     text, page_count = await _read_pdf_upload(file)
@@ -1329,18 +1522,7 @@ async def analyze_pyq(
         truncated = True
         warnings.append("The paper was long, so only the first part was processed.")
 
-    api_key, model = get_groq_config()
-    if not api_key:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="GROQ_API_KEY is not configured. Please set the GROQ_API_KEY environment variable.",
-        )
-    try:
-        from groq import Groq
-        client = Groq(api_key=api_key)
-    except Exception as e:
-        logger.exception("Failed to initialize Groq client for PYQ analysis")
-        raise HTTPException(status_code=500, detail=f"Groq initialization error: {str(e)}")
+    client, model = get_groq_client()
 
     try:
         completion, _ = call_groq_chat(
@@ -1551,18 +1733,7 @@ async def parse_date_sheet(file: UploadFile = File(...)):
     """Extract examination dates from an uploaded date sheet, entirely in memory."""
     text, page_count = await _read_pdf_upload(file)
 
-    api_key, model = get_groq_config()
-    if not api_key:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="GROQ_API_KEY is not configured. Please set the GROQ_API_KEY environment variable.",
-        )
-    try:
-        from groq import Groq
-        client = Groq(api_key=api_key)
-    except Exception as e:
-        logger.exception("Failed to initialize Groq client for date sheet parsing")
-        raise HTTPException(status_code=500, detail=f"Groq initialization error: {str(e)}")
+    client, model = get_groq_client()
 
     try:
         completion, _ = call_groq_chat(
