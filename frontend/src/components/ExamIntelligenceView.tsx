@@ -23,7 +23,6 @@ import { parseDateSheetPdf } from '../services/examService';
 import {
   daysUntilExam,
   buildStudyAllocations,
-  localIsoDate,
 } from '../utils/examEngine';
 import {
   formatExamDate,

@@ -1,17 +1,32 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { PageTab, Subject, Deadline, TimetableBlock, ChatMessage, StudentProfile, SubjectPriority, ExamSchedule, StudyAvailability, StudyLogEntry } from './types';
 import { initialProfile } from './data/mockData';
 import { Sidebar } from './components/Sidebar';
-import { ExamIntelligenceView } from './components/ExamIntelligenceView';
 import { Header } from './components/Header';
 import { DashboardView } from './components/DashboardView';
-import { SubjectsView } from './components/SubjectsView';
-import { SmartPlannerView } from './components/SmartPlannerView';
-import { AIAssistantView } from './components/AIAssistantView';
-import { QuizGeneratorView } from './components/QuizGeneratorView';
-import { SettingsView } from './components/SettingsView';
 import { FocusTimerModal } from './components/FocusTimerModal';
+import { lazyWithRetry } from './utils/lazyWithRetry';
+import { warmUpBackend } from './services/apiClient';
+
+const SubjectsView = lazyWithRetry(() =>
+  import('./components/SubjectsView').then(m => ({ default: m.SubjectsView }))
+);
+const SmartPlannerView = lazyWithRetry(() =>
+  import('./components/SmartPlannerView').then(m => ({ default: m.SmartPlannerView }))
+);
+const AIAssistantView = lazyWithRetry(() =>
+  import('./components/AIAssistantView').then(m => ({ default: m.AIAssistantView }))
+);
+const QuizGeneratorView = lazyWithRetry(() =>
+  import('./components/QuizGeneratorView').then(m => ({ default: m.QuizGeneratorView }))
+);
+const ExamIntelligenceView = lazyWithRetry(() =>
+  import('./components/ExamIntelligenceView').then(m => ({ default: m.ExamIntelligenceView }))
+);
+const SettingsView = lazyWithRetry(() =>
+  import('./components/SettingsView').then(m => ({ default: m.SettingsView }))
+);
 import { migrateChatMessages } from './utils/aiContext';
 import { normalizeCode, normalizeExamSchedule } from './utils/dateSheet';
 import { DEFAULT_AVAILABILITY, localIsoDate, normalizeAvailability } from './utils/examEngine';
@@ -130,6 +145,11 @@ export default function App() {
   );
   const todayStudyMinutes = todayStudyEntries.reduce((sum, entry) => sum + entry.minutes, 0);
   const studyStreak = useMemo(() => computeStudyStreak(studyLog), [studyLog]);
+
+  // Best-effort backend warm-up on mount (Render cold-start mitigation)
+  useEffect(() => {
+    warmUpBackend();
+  }, []);
 
   // Keep the quiz subject valid as subjects are added, renamed or deleted.
   useEffect(() => {
@@ -384,6 +404,7 @@ export default function App() {
 
         {/* Viewport Content */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+          <Suspense fallback={<div className="min-h-[320px]" aria-busy="true" />}>
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={currentTab}
@@ -480,6 +501,7 @@ export default function App() {
           )}
             </motion.div>
           </AnimatePresence>
+          </Suspense>
         </main>
       </div>
 

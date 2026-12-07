@@ -6,8 +6,6 @@ import {
  CalendarDays,
  CheckCircle2, 
  Circle, 
- ArrowUpRight, 
- AlertTriangle,
  Play,
  TrendingUp,
  Sparkles,
@@ -105,10 +103,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
  .slice(0, 5);
 
  // 7. Dynamic time greeting and pending session description
- const currentHour = new Date().getHours();
  const todayShortDay = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date().getDay()];
- const timeGreeting = currentHour < 12 ? 'Good morning' : currentHour < 18 ? 'Good afternoon' : 'Good evening';
- const studentName = profile?.name || 'Student';
 
  // 8. Dynamic daily average for weekly activity chart
  const activeDaysCount = weeklyActivity.filter(d => d.hours > 0).length || 1;

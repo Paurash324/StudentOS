@@ -4,8 +4,6 @@ import {
  Play, 
  Pause, 
  RotateCcw, 
- Coffee, 
- Sparkles,
  Volume2,
  VolumeX,
  CheckCircle2
@@ -72,7 +70,7 @@ export const FocusTimerModal: React.FC<FocusTimerModalProps> = ({
  spread: 60,
  origin: { y: 0.6 }
  });
- } catch (e) {
+ } catch {
  // Safe confetti fallback
  }
  if (mode === 'focus') {

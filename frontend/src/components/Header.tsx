@@ -2,9 +2,7 @@ import React from 'react';
 import { 
  Menu, 
  Timer, 
- Sparkles, 
  CalendarDays,
- Bell,
  Film
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -22,7 +20,7 @@ export const Header: React.FC<HeaderProps> = ({
  currentTab,
  onOpenMobileNav,
  onOpenFocusTimer,
- unreadCount = 2,
+ unreadCount: _unreadCount = 2,
 }) => {
  const getTabTitle = (tab: PageTab) => {
  switch (tab) {

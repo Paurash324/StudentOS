@@ -306,16 +306,13 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
       };
 
       onAddMessage(assistantMessage);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
-      setErrorMessage("Unable to connect to AI tutor. Please verify your connection or try again.");
-      const fallbackMsg: ChatMessage = {
-        id: `err-${Date.now()}`,
-        sender: 'assistant',
-        content: "I encountered an issue processing your academic query. Please try asking again.",
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      };
-      onAddMessage(fallbackMsg);
+      setErrorMessage(
+        err instanceof Error && err.message
+          ? err.message
+          : "Something went wrong. Please try again."
+      );
     } finally {
       setIsLoading(false);
     }
