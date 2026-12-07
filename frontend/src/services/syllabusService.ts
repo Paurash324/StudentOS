@@ -1,5 +1,5 @@
 import { ParseSyllabusResult } from '../types';
-import { buildApiUrl } from './aiService';
+import { ApiError, apiFetch } from './apiClient';
 
 /**
  * Client for POST /api/parse-syllabus.
@@ -42,19 +42,15 @@ export async function readErrorDetail(response: Response): Promise<string> {
 }
 
 async function postSyllabus(body: FormData): Promise<ParseSyllabusResult> {
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 120000);
-
   try {
-    const response = await fetch(buildApiUrl('/api/parse-syllabus'), {
-      method: 'POST',
-      body,
-      signal: controller.signal,
-    });
-
-    if (!response.ok) {
-      throw new SyllabusParseError(await readErrorDetail(response), response.status);
-    }
+    const response = await apiFetch(
+      '/api/parse-syllabus',
+      {
+        method: 'POST',
+        body,
+      },
+      { timeoutMs: 120000 }
+    );
 
     const data = (await response.json()) as ParseSyllabusResult;
     if (!data || !data.syllabus || !Array.isArray(data.syllabus.units)) {
@@ -69,16 +65,23 @@ async function postSyllabus(body: FormData): Promise<ParseSyllabusResult> {
     };
   } catch (error) {
     if (error instanceof SyllabusParseError) throw error;
-    if (error instanceof DOMException && error.name === 'AbortError') {
-      throw new SyllabusParseError(
-        'Syllabus processing timed out. Please try a smaller document or paste the text instead.'
-      );
+    if (error instanceof ApiError) {
+      if (error.kind === 'too_large') {
+        throw new SyllabusParseError(
+          'The file is too large. Maximum supported size is 8 MB.',
+          error.status
+        );
+      }
+      if (error.kind === 'timeout') {
+        throw new SyllabusParseError(
+          'Syllabus processing timed out. Please try a smaller document or paste the text instead.'
+        );
+      }
+      throw new SyllabusParseError(error.message, error.status);
     }
     throw new SyllabusParseError(
-      'Could not reach the syllabus service. Check the backend connection and try again.'
+      'The server is taking a while to respond. It may be waking up; please try again in a moment.'
     );
-  } finally {
-    window.clearTimeout(timeout);
   }
 }
 

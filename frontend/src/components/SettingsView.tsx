@@ -1,14 +1,10 @@
 import React, { useState } from 'react';
 import { 
-  Settings, 
   User, 
   Clock, 
   Bell, 
-  GraduationCap, 
   Check, 
   RotateCcw,
-  ShieldCheck,
-  Download,
   BookOpen,
   AlertTriangle,
   X
@@ -39,7 +35,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [name, setName] = useState(profile.name);
   const [email, setEmail] = useState(profile.email);
   const [university, setUniversity] = useState(profile.university);
-  const [major, setMajor] = useState(profile.major);
+  const [major, _setMajor] = useState(profile.major);
   const [degree, setDegree] = useState(profile.degree);
   const [targetGpa, setTargetGpa] = useState(profile.targetGpa);
   const [dailyGoalHours, setDailyGoalHours] = useState(profile.dailyGoalHours);

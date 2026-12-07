@@ -8,7 +8,6 @@ import {
  HelpCircle,
  Settings,
  ChevronRight,
- Menu,
  X,
  GraduationCap
 } from 'lucide-react';

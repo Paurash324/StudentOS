@@ -5,14 +5,8 @@ import {
   Search, 
   CheckCircle2, 
   Circle, 
-  HelpCircle, 
   Sparkles, 
   X, 
-  GraduationCap, 
-  BarChart2, 
-  ArrowRight,
-  Clock,
-  Layers,
   ChevronRight,
   Pencil,
   Trash2,
@@ -40,7 +34,7 @@ export const SubjectsView: React.FC<SubjectsViewProps> = ({
   onDeleteSubject,
   onToggleTopic,
   onLaunchQuizForSubject,
-  onNavigateTab,
+  onNavigateTab: _onNavigateTab,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [difficultyFilter, setDifficultyFilter] = useState<'All' | SubjectDifficulty>('All');

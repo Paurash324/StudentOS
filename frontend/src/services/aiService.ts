@@ -1,37 +1,9 @@
 import { QuizQuestion } from '../types';
 import { SyllabusContextPayload } from '../utils/syllabus';
 import { AISubjectContext } from '../utils/aiContext';
+import { apiFetch, buildApiUrl } from './apiClient';
 
-/**
- * Get the API base URL for backend requests.
- * 
- * In production (when VITE_API_BASE_URL is set), use that URL.
- * In local development, use relative /api path which Vite proxies to the backend.
- */
-function getApiBaseUrl(): string {
-  // Vite exposes environment variables prefixed with VITE_ on import.meta.env
-  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL;
-  
-  // If production URL is configured, use it
-  if (apiBaseUrl) {
-    // Ensure no trailing slash
-    return apiBaseUrl.replace(/\/+$/, '');
-  }
-  
-  // Local development: use relative path (Vite proxy handles forwarding)
-  return '';
-}
-
-/**
- * Build the full API URL for a given endpoint.
- * In production: https://backend-onrender.com/api/chat
- * In development: /api/chat (proxied by Vite)
- */
-export function buildApiUrl(endpoint: string): string {
-  const base = getApiBaseUrl();
-  const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
-  return base ? `${base}${cleanEndpoint}` : cleanEndpoint;
-}
+export { buildApiUrl };
 
 export async function askAcademicAssistant(
   prompt: string, 
@@ -42,15 +14,16 @@ export async function askAcademicAssistant(
   subjectContexts: AISubjectContext[] = []
 ): Promise<{ text: string; followUps: string[] }> {
   try {
+    const trimmedHistory = history.slice(-20).map(h => ({
+      role: h.role === 'assistant' ? 'assistant' : 'user',
+      content: h.text.slice(0, 12000)
+    }));
     const formattedMessages = [
-      ...history.map(h => ({
-        role: h.role === 'assistant' ? 'assistant' : 'user',
-        content: h.text
-      })),
+      ...trimmedHistory,
       { role: 'user', content: prompt }
-    ];
+    ].slice(-20);
 
-    const response = await fetch(buildApiUrl('/api/chat'), {
+    const response = await apiFetch('/api/chat', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -64,55 +37,36 @@ export async function askAcademicAssistant(
       }),
     });
 
-    if (response.ok) {
-      const data = await response.json();
-      if (data && data.reply) {
-        const focus =
-          subjectContext === 'All Subjects'
-            ? subjectContexts[0]?.name
-            : subjectContext;
-        return {
-          text: data.reply,
-          followUps: focus
-            ? [
-                `Give me a practice question on ${focus}`,
-                `Summarise this in 3 key takeaways`,
-                `How does this appear on a typical university exam?`
-              ]
-            : [
-                "Can you test me on this with a quick practice problem?",
-                "How does this appear on a typical university exam?",
-                "Can you summarize this in 3 key takeaways?"
-              ]
-        };
-      }
-    } else {
-      console.warn("Backend chat API error, status:", response.status);
+    const data = await response.json();
+    if (data && data.reply) {
+      const focus =
+        subjectContext === 'All Subjects'
+          ? subjectContexts[0]?.name
+          : subjectContext;
+      return {
+        text: data.reply,
+        followUps: focus
+          ? [
+              `Give me a practice question on ${focus}`,
+              `Summarise this in 3 key takeaways`,
+              `How does this appear on a typical university exam?`
+            ]
+          : [
+              "Can you test me on this with a quick practice problem?",
+              "How does this appear on a typical university exam?",
+              "Can you summarize this in 3 key takeaways?"
+            ]
+      };
     }
+    throw new Error('Unexpected response from AI tutor.');
   } catch (err) {
-    console.warn("Backend /api/chat fetch failed, falling back to local academic engine:", err);
+    // Subject-access questions are answered from the live StudentOS subject list,
+    // never from an external portal or a hardcoded demo list.
+    if (isSubjectAccessQuery(prompt)) {
+      return buildSubjectAccessReply(subjectContexts);
+    }
+    throw err;
   }
-
-  // Subject-access questions are answered from the live StudentOS subject list,
-  // never from an external portal or a hardcoded demo list.
-  if (isSubjectAccessQuery(prompt)) {
-    return buildSubjectAccessReply(subjectContexts);
-  }
-
-  // Never fabricate a syllabus-grounded answer when the verified syllabus could not be sent.
-  if (syllabus) {
-    return {
-      text: `### AI Tutor unavailable\n\nI could not reach the tutoring service, so I will not answer this using your verified syllabus. Your syllabus is safe and stored locally; please check the backend connection and try again.\n\nIf you only want general background on this subject, switch the syllabus context to **All Subjects**.`,
-      followUps: [
-        "Retry this question",
-        "Explain this from general subject knowledge instead",
-        "Show me my verified syllabus topics"
-      ]
-    };
-  }
-
-  // Domain-grounded university academic engine fallback (general knowledge only)
-  return generateDomainAcademicResponse(prompt, subjectContext, subjectContexts);
 }
 
 function isSubjectAccessQuery(query: string): boolean {
@@ -159,7 +113,7 @@ function buildSubjectAccessReply(
   };
 }
 
-function generateDomainAcademicResponse(
+export function generateDomainAcademicResponse(
   prompt: string, 
   subjectContext: string,
   subjectContexts: AISubjectContext[] = []
@@ -338,87 +292,33 @@ export async function generateQuizQuestionsForTopic(
   difficulty: string,
   syllabusContext: { excerpt: string; grounded: boolean } | null = null
 ): Promise<QuizQuestion[]> {
-  try {
-    const response = await fetch(buildApiUrl('/api/generate-quiz'), {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        subject: subjectCode,
-        topic: topic || "Core concepts and exam prep",
-        difficulty: difficulty || "Intermediate",
-        num_questions: count || 5,
-        syllabus_context: syllabusContext?.excerpt,
-        syllabus_grounded: Boolean(syllabusContext?.grounded),
-      }),
-    });
+  const response = await apiFetch('/api/generate-quiz', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      subject: subjectCode,
+      topic: topic || "Core concepts and exam prep",
+      difficulty: difficulty || "Intermediate",
+      num_questions: count || 5,
+      syllabus_context: syllabusContext?.excerpt,
+      syllabus_grounded: Boolean(syllabusContext?.grounded),
+    }),
+  });
 
-    if (response.ok) {
-      const data = await response.json();
-      if (data && Array.isArray(data.questions) && data.questions.length > 0) {
-        return data.questions.map((q: any, idx: number) => ({
-          id: String(q.id || `gen-${Date.now()}-${idx}`),
-          question: q.question,
-          options: q.options || ["Option A", "Option B", "Option C", "Option D"],
-          correctIndex: typeof q.correct_index === 'number' ? q.correct_index : (typeof q.correctIndex === 'number' ? q.correctIndex : 0),
-          explanation: q.explanation || "Correct based on theoretical course principles.",
-          topic: topic || data.topic || subjectCode
-        }));
-      }
-    } else {
-      console.warn("Backend quiz API error, status:", response.status);
-    }
-  } catch (err) {
-    console.warn("Backend /api/generate-quiz fetch failed, falling back to local question bank:", err);
+  const data = await response.json();
+  if (data && Array.isArray(data.questions) && data.questions.length > 0) {
+    return data.questions.map((q: any, idx: number) => ({
+      id: String(q.id || `gen-${Date.now()}-${idx}`),
+      question: q.question,
+      options: q.options || ["Option A", "Option B", "Option C", "Option D"],
+      correctIndex: typeof q.correct_index === 'number' ? q.correct_index : (typeof q.correctIndex === 'number' ? q.correctIndex : 0),
+      explanation: q.explanation || "Correct based on theoretical course principles.",
+      topic: topic || data.topic || subjectCode
+    }));
   }
 
-  // A syllabus-grounded quiz must never silently fall back to generic questions.
-  if (syllabusContext?.grounded) {
-    throw new Error("The syllabus-based quiz generator is unavailable. Check the backend connection and try again.");
-  }
-
-  // Fallback to high quality curated question bank (general subject knowledge)
-  return [
-    {
-      id: `gen-${Date.now()}-1`,
-      topic: topic || "Algorithmic Invariants",
-      question: `In the context of ${topic || subjectCode}, which of the following statements represents the core theoretical invariant?`,
-      options: [
-        "The state transitions maintain optimal substructure and overlapping subproblems.",
-        "The system can tolerate arbitrary node failures without message consensus.",
-        "The runtime always scales quadratically regardless of edge density.",
-        "Linear independence guarantees that the determinant evaluates to zero."
-      ],
-      correctIndex: 0,
-      explanation: "Optimal substructure and overlapping subproblems are the dual prerequisites that permit dynamic programming memoization and polynomial-time convergence.",
-    },
-    {
-      id: `gen-${Date.now()}-2`,
-      topic: topic || "Complexity Analysis",
-      question: `When evaluating the efficiency of ${topic || subjectCode}, what trade-off is typically observed between space and time?`,
-      options: [
-        "Exponential time can be converted to O(1) space with zero memory overhead.",
-        "Caching auxiliary state (memoization) reduces recomputation time from exponential to polynomial.",
-        "Increasing cache locality degrades CPU pipeline throughput.",
-        "Thread synchronization overhead is completely eliminated by adding more cores."
-      ],
-      correctIndex: 1,
-      explanation: "Memoization trades auxiliary memory (O(N) or O(N^2) space) to store intermediate subproblem evaluations, cutting the call tree from O(2^N) down to polynomial time.",
-    },
-    {
-      id: `gen-${Date.now()}-3`,
-      topic: topic || "System Architecture",
-      question: `Under ${difficulty.toLowerCase()} exam conditions, what is the most common reason students lose marks on ${topic || subjectCode}?`,
-      options: [
-        "Confusing worst-case upper bound Big-O with tight asymptotic bound Big-Theta.",
-        "Assuming matrices always have distinct real eigenvalues.",
-        "Failing to verify the base cases in recurrence relations.",
-        "All of the above."
-      ],
-      correctIndex: 3,
-      explanation: "Rigorous academic grading requires precise asymptotic notation, verifying characteristic polynomial roots (including complex conjugate pairs), and establishing correct base cases.",
-    }
-  ].slice(0, count);
+  throw new Error("The quiz generator returned an unexpected response. Please try again.");
 }
 

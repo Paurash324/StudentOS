@@ -1,19 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  CalendarRange, 
   Sparkles, 
-  Clock, 
   CheckCircle2, 
   Circle, 
   Coffee, 
-  BookOpen, 
-  Sliders, 
-  Check, 
-  RotateCcw, 
-  Calendar, 
-  AlertCircle, 
   Play,
-  Timer,
   Pin,
   PinOff,
   Pencil,
@@ -126,7 +117,7 @@ export const SmartPlannerView: React.FC<SmartPlannerViewProps> = ({
   onUpdateBlocks,
   onChangeSubjectPriority,
   onStartFocus,
-  onNavigateTab,
+  onNavigateTab: _onNavigateTab,
   defaultFocusDuration = 45,
   examSchedule,
   availability,
@@ -223,7 +214,7 @@ export const SmartPlannerView: React.FC<SmartPlannerViewProps> = ({
         setGenerationNotice(plan.notes.join(' '));
         try {
           confetti({ particleCount: 50, spread: 50, origin: { y: 0.6 } });
-        } catch (e) {
+        } catch {
           // Safe fallback
         }
       }, 350);
@@ -413,7 +404,7 @@ export const SmartPlannerView: React.FC<SmartPlannerViewProps> = ({
           spread: 50,
           origin: { y: 0.6 }
         });
-      } catch (e) {
+      } catch {
         // Safe fallback
       }
     }, 350);

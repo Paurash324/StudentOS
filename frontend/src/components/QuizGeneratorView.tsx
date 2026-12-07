@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  HelpCircle, 
   Sparkles, 
   CheckCircle2, 
   XCircle, 
@@ -8,9 +7,7 @@ import {
   ArrowRight, 
   ArrowLeft,
   Trophy,
-  BookOpen,
   CalendarRange,
-  ChevronRight,
   AlertCircle
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
@@ -115,12 +112,12 @@ export const QuizGeneratorView: React.FC<QuizGeneratorViewProps> = ({
       } else {
         setGenerationError("Unable to produce questions for this topic. Please try again.");
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Quiz generation error:", err);
       setGenerationError(
         err instanceof Error && err.message
           ? err.message
-          : "Error communicating with AI quiz generator. Please check your backend."
+          : "Something went wrong. Please try again."
       );
     } finally {
       setIsGenerating(false);
@@ -143,7 +140,7 @@ export const QuizGeneratorView: React.FC<QuizGeneratorViewProps> = ({
         spread: 70,
         origin: { y: 0.6 }
       });
-    } catch (e) {
+    } catch {
       // Safe fallback
     }
   };

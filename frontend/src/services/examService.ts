@@ -1,6 +1,5 @@
 import { ParseDateSheetResult, ParsedPyqResult, Subject } from '../types';
-import { buildApiUrl } from './aiService';
-import { readErrorDetail } from './syllabusService';
+import { ApiError, apiFetch } from './apiClient';
 import { toSyllabusContextPayload } from '../utils/syllabus';
 
 /**
@@ -32,30 +31,35 @@ function validatePdf(file: File): void {
 }
 
 async function postForm<T>(endpoint: string, body: FormData): Promise<T> {
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 180000);
   try {
-    const response = await fetch(buildApiUrl(endpoint), {
-      method: 'POST',
-      body,
-      signal: controller.signal,
-    });
-    if (!response.ok) {
-      throw new ExamExtractionError(await readErrorDetail(response), response.status);
-    }
+    const response = await apiFetch(
+      endpoint,
+      {
+        method: 'POST',
+        body,
+      },
+      { timeoutMs: 180000 }
+    );
     return (await response.json()) as T;
   } catch (error) {
     if (error instanceof ExamExtractionError) throw error;
-    if (error instanceof DOMException && error.name === 'AbortError') {
-      throw new ExamExtractionError(
-        'Extraction timed out. Try a smaller document or split the papers.'
-      );
+    if (error instanceof ApiError) {
+      if (error.kind === 'too_large') {
+        throw new ExamExtractionError(
+          'The file is too large. Maximum supported size is 8 MB.',
+          error.status
+        );
+      }
+      if (error.kind === 'timeout') {
+        throw new ExamExtractionError(
+          'Extraction timed out. Try a smaller document or split the papers.'
+        );
+      }
+      throw new ExamExtractionError(error.message, error.status);
     }
     throw new ExamExtractionError(
-      'Could not reach the exam extraction service. Check the backend connection and try again.'
+      'The server is taking a while to respond. It may be waking up; please try again in a moment.'
     );
-  } finally {
-    window.clearTimeout(timeout);
   }
 }
 
